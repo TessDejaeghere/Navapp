@@ -90,7 +90,7 @@ letters already loaded"** aan staan, dan komen ze in één batch en krijg je str
   gestuurd. Zo leest Opus het adres veel beter: anders verzint het soms een verkeerde naam. Het adres komt
   onderaan de transcriptie als `[Address: …]`. Ook dit hoort bij de schakelaar **"Turn pages upright first"**.
   Hoe goed beide werken, lees je in [hoofdstuk 8](#8-hoe-goed-werkt-het-rechtzetten).
-- Je kunt elke transcriptie, afzender, ontvanger en jaar nog aanpassen in het uitklapvak van de brief.
+- Je kunt elke transcriptie, afzender, ontvanger en jaar nog aanpassen in het uitklapvak van de brief. Bij meer dan 20 brieven kies je in de lijst welke brief je wilt nakijken (typ om te zoeken); je aanpassingen blijven bewaard als je van brief wisselt. Stap 3 verwerkt altijd alle brieven met een transcriptie.
 
 ### Stap 3: personen zoeken
 

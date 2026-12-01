@@ -628,6 +628,39 @@ def name_field(container, label: str, value: str = "", key: str | None = None) -
     return (v or "").strip()
 
 
+MAX_OPEN_LETTERS = 20   # above this, Step 2 shows one letter at a time (see letter_editor)
+
+
+LETTER_FIELDS = (("txt_", "text"), ("snd_", "sender"), ("rcv_", "receiver"), ("yr_", "year"))
+
+
+def keep_edits(letters: list[dict]) -> None:
+    """Copy what was typed in the letter fields into the letters themselves. In a large batch only one letter
+    is on screen, and Streamlit forgets the fields of the others; an edit made just before switching to
+    another letter would be lost if it were not copied first. Only the letters that were on screen count:
+    for the others, session_state may still hold the raw HTR text, which must never replace a correction."""
+    on_screen = st.session_state.get("letters_on_screen", set())
+    for L in letters:
+        if L["letter_id"] not in on_screen:
+            continue
+        for prefix, field in LETTER_FIELDS:
+            k = prefix + L["letter_id"]
+            if k in st.session_state:
+                v = st.session_state[k] or ""
+                L[field] = v if field == "text" else v.strip()
+
+
+def letter_editor(L: dict) -> None:
+    """The editable transcription, sender, recipient and year of one letter. Each name field sends the whole
+    nodegoat name list to the browser (about 30 KB), so hundreds of these at once make the page unusable."""
+    L["text"] = st.text_area("Transcription (editable before entity extraction)",
+                             value=L["text"], height=220, key=f"txt_{L['letter_id']}")
+    c1, c2, c3 = st.columns(3)
+    L["sender"] = name_field(c1, "Sender", L.get("sender", ""), key=f"snd_{L['letter_id']}")
+    L["receiver"] = name_field(c2, "Recipient", L.get("receiver", ""), key=f"rcv_{L['letter_id']}")
+    L["year"] = c3.text_input("Year", value=L.get("year", ""), key=f"yr_{L['letter_id']}")
+
+
 def fill_from_nodegoat(letters: list[dict]) -> int:
     """Fill an empty sender, recipient or year from the nodegoat letters overview when the letter is known
     there: by letter ID (separators and case ignored, so `Ms. II 70_1_23` finds `Ms. II 70/1/23`), or by the
@@ -1054,6 +1087,7 @@ with st.form("input_form"):
                  "replaces its earlier version.")
     submitted = st.form_submit_button("Load letter(s)", type="primary")
 
+keep_edits(st.session_state.letters)
 if submitted:
     previous = list(st.session_state.letters) if add_to_batch else []
     st.session_state.letters = []
@@ -1157,10 +1191,15 @@ if letters:
     dups = [(L["letter_id"], known[_dup_key(L["letter_id"])])
             for L in letters if _dup_key(L["letter_id"]) in known]
     if dups:
-        lines = "\n".join(f"- **{lid}** — {why}" for lid, why in dups)
+        lines = "\n".join(f"- **{lid}** — {why}" for lid, why in dups[:10])
+        more = f"\n- … and {len(dups) - 10} more (full list below)" if len(dups) > 10 else ""
         st.warning(f"⚠️ {len(dups)} of these letters appear to have been processed "
-                   f"before:\n{lines}\n\nYou can still continue — a re-run simply "
+                   f"before:\n{lines}{more}\n\nYou can still continue — a re-run simply "
                    "produces a fresh CSV — but check first that this is intended.")
+        if more:
+            with st.expander(f"All {len(dups)} letters processed before"):
+                st.dataframe(pd.DataFrame(dups, columns=["letter", "processed before"]),
+                             hide_index=True, width="stretch", height=300)
     needs_htr = [L for L in letters if not L["text"] and L["images"]]
     if needs_htr and do_htr:
         n_pages = sum(len(L["images"]) for L in needs_htr)
@@ -1197,17 +1236,31 @@ if letters:
     elif needs_htr and not do_htr:
         st.info("HTR is toggled off — paste or type the transcription below.")
 
-    for L in letters:
-        with st.expander(f"📄 {L['letter_id']} — {L.get('sender') or '?'} → "
-                         f"{L.get('receiver') or '?'}, {L.get('year') or '?'}",
-                         expanded=len(letters) == 1):
-            L["text"] = st.text_area("Transcription (editable before entity extraction)",
-                                     value=L["text"], height=220, key=f"txt_{L['letter_id']}")
-            c1, c2, c3 = st.columns(3)
-            L["sender"] = name_field(c1, "Sender", L.get("sender", ""), key=f"snd_{L['letter_id']}")
-            L["receiver"] = name_field(c2, "Recipient", L.get("receiver", ""), key=f"rcv_{L['letter_id']}")
-            L["year"] = c3.text_input("Year", value=L.get("year", ""),
-                                      key=f"yr_{L['letter_id']}")
+    if len(letters) <= MAX_OPEN_LETTERS:
+        st.session_state.letters_on_screen = {L["letter_id"] for L in letters}
+        for L in letters:
+            with st.expander(f"📄 {L['letter_id']} — {L.get('sender') or '?'} → "
+                             f"{L.get('receiver') or '?'}, {L.get('year') or '?'}",
+                             expanded=len(letters) == 1):
+                letter_editor(L)
+    else:
+        st.caption(f"{len(letters)} letters loaded. To keep the page fast, one letter at a time is open for "
+                   "editing; your changes are kept when you switch. Step 3 is right below and runs on all "
+                   "letters with a transcription.")
+        by_id = {L["letter_id"]: L for L in letters}
+        pick = st.selectbox("Letter to check or edit (type to search)", list(by_id), key="edit_letter")
+        if pick in by_id:
+            if pick not in st.session_state.get("letters_on_screen", set()):
+                # opened again: show the letter as it is stored, not an old value of its fields
+                for prefix, _ in LETTER_FIELDS:
+                    st.session_state.pop(prefix + pick, None)
+            st.session_state.letters_on_screen = {pick}
+            with st.container(border=True):
+                letter_editor(by_id[pick])
+        st.dataframe(pd.DataFrame([{"letter": L["letter_id"], "sender": L.get("sender", ""),
+                                    "recipient": L.get("receiver", ""), "year": str(L.get("year", "") or ""),
+                                    "pages": len(L["images"]), "characters": len(L["text"])} for L in letters]),
+                     hide_index=True, width="stretch", height=260)
 
     ready = [L for L in letters if L["text"].strip()]
     st.subheader("Step 3 — entities, clusters, links")
