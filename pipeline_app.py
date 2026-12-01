@@ -28,7 +28,7 @@ Desktop use (no server needed) — requirements on Fien's machine:
     per letter on CPU; HTR is network-bound at ~10-30 s per letter, so a
     100-letter batch is ~30-60 min and is dominated by the HTR API calls.
 
-Deploy on navapp.ugent.be instead: see comments at the bottom of this file.
+Deploy on a server instead: see comments at the bottom of this file.
 """
 from __future__ import annotations
 
@@ -1379,19 +1379,19 @@ if st.session_state.get("processed"):
                    "Open the **Chatbot** page to ask questions about them.")
 
 # -----------------------------------------------------------------------------
-# Deployment notes for navapp.ugent.be
+# Deployment notes for a server
 # -----------------------------------------------------------------------------
 # 1. Copy to the VM (checkpoint only once; ~430 MB):
-#       scp pipeline_app.py tedjaegh@navapp.ugent.be:~/pipeline_app/
-#       scp -r .streamlit tedjaegh@navapp.ugent.be:~/pipeline_app/
-#       scp -r HTR_pipeline NER_pipeline CLUSTERING_pipeline tedjaegh@navapp.ugent.be:~/pipeline_app/
+#       scp pipeline_app.py <user>@<server>:~/pipeline_app/
+#       scp -r .streamlit <user>@<server>:~/pipeline_app/
+#       scp -r HTR_pipeline NER_pipeline CLUSTERING_pipeline <user>@<server>:~/pipeline_app/
 #       scp -r NER_pipeline/ckpts/dalembert_fold2/checkpoint-450 \
-#              tedjaegh@navapp.ugent.be:~/pipeline_app/NER_pipeline/ckpts/dalembert_fold2/
-#       scp data/letters_overview.csv tedjaegh@navapp.ugent.be:~/pipeline_app/data/
+#              <user>@<server>:~/pipeline_app/NER_pipeline/ckpts/dalembert_fold2/
+#       scp data/letters_overview.csv <user>@<server>:~/pipeline_app/data/
 #       scp NER_pipeline/eval/gold_561_merged.jsonl \
-#              tedjaegh@navapp.ugent.be:~/pipeline_app/NER_pipeline/eval/
-#       scp config/key_openrouter.txt tedjaegh@navapp.ugent.be:~/pipeline_app/config/
-#       ssh tedjaegh@navapp.ugent.be chmod 600 ~/pipeline_app/config/key_openrouter.txt
+#              <user>@<server>:~/pipeline_app/NER_pipeline/eval/
+#       scp config/key_openrouter.txt <user>@<server>:~/pipeline_app/config/
+#       ssh <user>@<server> chmod 600 ~/pipeline_app/config/key_openrouter.txt
 #
 # 2. On the VM, in a venv (CPU-only torch keeps it small):
 #       pip install streamlit pandas requests openai pillow rapidfuzz jellyfish \
